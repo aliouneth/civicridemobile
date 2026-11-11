@@ -22,6 +22,12 @@ interface Ride {
 const OPEN_STATUSES = ["assigned", "en_route", "at_pickup", "transporting"];
 const IN_PROGRESS = ["en_route", "at_pickup", "transporting"];
 
+function localDateKey(date = new Date()): string {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
 export default function HomeScreen() {
   const navigation = useNavigation<any>();
   const [today, setToday] = useState<Ride[]>([]);
@@ -38,17 +44,18 @@ export default function HomeScreen() {
     if (isRefresh) setRefreshing(true); else setLoading(true);
     setError(null);
     try {
+      const todayKey = localDateKey();
       const [t, l, c, o, tenant] = await Promise.all([
         apiFetch<{ data: Ride[] }>("/drivers/me/rides?scope=today").catch(() => null),
         apiFetch<{ data: Ride[] }>("/drivers/me/rides?scope=later").catch(() => null),
-        apiFetch<{ data: Ride[] }>("/drivers/me/rides?scope=completed_today").catch(() => null),
+        apiFetch<{ data: Ride[] }>(`/drivers/me/rides?status=completed&month=${todayKey.slice(0, 7)}&sort=desc`).catch(() => null),
         apiFetch<{ data: Ride[] }>("/rides?status=pending&scope=upcoming").catch(() => null),
         apiFetch<{ settings?: { allow_driver_self_assignment?: boolean } }>("/tenant").catch(() => null),
       ]);
       const openRides = (page: any) => (page?.data ?? []).filter((r: Ride) => OPEN_STATUSES.includes(r.status.code));
       setToday(openRides(t));
       setLater(openRides(l));
-      setCompletedToday(c?.data ?? []);
+      setCompletedToday((c?.data ?? []).filter((r: Ride) => r.scheduled_pickup_at.slice(0, 10) === todayKey));
       setOpen(o ? (o.data ?? []) : null);
       setSelfAssign(tenant?.settings?.allow_driver_self_assignment === true);
     } catch (e: any) {
