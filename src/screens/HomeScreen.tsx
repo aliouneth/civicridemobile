@@ -26,6 +26,7 @@ export default function HomeScreen() {
   const navigation = useNavigation<any>();
   const [today, setToday] = useState<Ride[]>([]);
   const [later, setLater] = useState<Ride[]>([]);
+  const [completedToday, setCompletedToday] = useState<Ride[]>([]);
   const [open, setOpen] = useState<Ride[] | null>(null);
   const [selfAssign, setSelfAssign] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -37,15 +38,17 @@ export default function HomeScreen() {
     if (isRefresh) setRefreshing(true); else setLoading(true);
     setError(null);
     try {
-      const [t, l, o, tenant] = await Promise.all([
+      const [t, l, c, o, tenant] = await Promise.all([
         apiFetch<{ data: Ride[] }>("/drivers/me/rides?scope=today").catch(() => null),
         apiFetch<{ data: Ride[] }>("/drivers/me/rides?scope=later").catch(() => null),
+        apiFetch<{ data: Ride[] }>("/drivers/me/rides?scope=completed_today").catch(() => null),
         apiFetch<{ data: Ride[] }>("/rides?status=pending&scope=upcoming").catch(() => null),
         apiFetch<{ settings?: { allow_driver_self_assignment?: boolean } }>("/tenant").catch(() => null),
       ]);
       const openRides = (page: any) => (page?.data ?? []).filter((r: Ride) => OPEN_STATUSES.includes(r.status.code));
       setToday(openRides(t));
       setLater(openRides(l));
+      setCompletedToday(c?.data ?? []);
       setOpen(o ? (o.data ?? []) : null);
       setSelfAssign(tenant?.settings?.allow_driver_self_assignment === true);
     } catch (e: any) {
@@ -59,7 +62,7 @@ export default function HomeScreen() {
 
   const nowRides = today.filter((r) => IN_PROGRESS.includes(r.status.code));
   const todayList = today.filter((r) => !IN_PROGRESS.includes(r.status.code));
-  const hasWork = nowRides.length > 0 || todayList.length > 0 || later.length > 0;
+  const hasWork = nowRides.length > 0 || todayList.length > 0 || later.length > 0 || completedToday.length > 0;
 
   if (loading) return <View style={styles.center}><ActivityIndicator /></View>;
 
@@ -91,6 +94,12 @@ export default function HomeScreen() {
             <View style={{ marginTop: 16 }}>
               <Text style={styles.section}>Upcoming</Text>
               {later.map((r) => <RideCard key={r.id} ride={r} onPress={() => navigation.navigate("RideDetail", { rideId: r.id })} />)}
+            </View>
+          )}
+          {completedToday.length > 0 && (
+            <View style={{ marginTop: 16 }}>
+              <Text style={styles.section}>Completed today</Text>
+              {completedToday.map((r) => <RideCard key={r.id} ride={r} onPress={() => navigation.navigate("RideDetail", { rideId: r.id })} />)}
             </View>
           )}
         </>
