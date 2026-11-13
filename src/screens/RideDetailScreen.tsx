@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { View, Text, ScrollView, StyleSheet, ActivityIndicator, Linking, TextInput, TouchableOpacity, Alert } from "react-native";
 import { useRoute, useNavigation } from "@react-navigation/native";
 import { apiFetch, API_BASE, getToken } from "../api";
+import { parseApiDate } from "../dates";
 import { Card } from "../components/Card";
 import { Button } from "../components/Button";
 import { Input } from "../components/Input";
@@ -139,7 +140,7 @@ export default function RideDetailScreen() {
   const actions = nextDriverActions(ride.status.code);
   const backAction = previousDriverAction(ride.status.code);
   const showCancelBtn = ["assigned", "en_route", "at_pickup", "transporting"].includes(ride.status.code);
-  const pickupTime = new Date(ride.scheduled_pickup_at.slice(0, 19).replace('T', ' ')).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const pickupTime = parseApiDate(ride.scheduled_pickup_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
   const openNav = (addr: string) => {
     const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr)}`;
@@ -153,7 +154,7 @@ export default function RideDetailScreen() {
 
       {ride.trip_type === "roundtrip" && ride.return_pickup_at && (
         <View style={styles.noteBlue}>
-          <Text style={{ color: colors.brand800, fontWeight: "600", fontSize: 13 }}>Round trip — you bring the passenger back at {new Date(ride.return_pickup_at.slice(0, 19).replace('T', ' ')).toLocaleString()}.</Text>
+          <Text style={{ color: colors.brand800, fontWeight: "600", fontSize: 13 }}>Round trip — you bring the passenger back at {parseApiDate(ride.return_pickup_at).toLocaleString()}.</Text>
         </View>
       )}
       {ride.outbound_ride && (

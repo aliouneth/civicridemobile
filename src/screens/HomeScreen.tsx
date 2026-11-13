@@ -2,6 +2,7 @@ import React, { useCallback, useState } from "react";
 import { View, Text, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator, ScrollView, RefreshControl } from "react-native";
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import { apiFetch, API_BASE, getToken } from "../api";
+import { parseApiDate } from "../dates";
 import { Card } from "../components/Card";
 import { Button } from "../components/Button";
 import { colors, statusColors } from "../theme";
@@ -55,7 +56,7 @@ export default function HomeScreen() {
       const openRides = (page: any) => (page?.data ?? []).filter((r: Ride) => OPEN_STATUSES.includes(r.status.code));
       setToday(openRides(t));
       setLater(openRides(l));
-      setCompletedToday((c?.data ?? []).filter((r: Ride) => r.scheduled_pickup_at.slice(0, 10) === todayKey));
+      setCompletedToday((c?.data ?? []).filter((r: Ride) => localDateKey(parseApiDate(r.scheduled_pickup_at)) === todayKey));
       setOpen(o ? (o.data ?? []) : null);
       setSelfAssign(tenant?.settings?.allow_driver_self_assignment === true);
     } catch (e: any) {
@@ -147,8 +148,9 @@ export default function HomeScreen() {
 }
 
 function RideCard({ ride, onPress }: { ride: Ride; onPress: () => void }) {
-  const pickupTime = new Date(ride.scheduled_pickup_at.slice(0, 19).replace('T', ' ')).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  const pickupDate = new Date(ride.scheduled_pickup_at.slice(0, 19).replace('T', ' ')).toLocaleDateString([], { month: "short", day: "numeric" });
+  const pickupAt = parseApiDate(ride.scheduled_pickup_at);
+  const pickupTime = pickupAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const pickupDate = pickupAt.toLocaleDateString([], { month: "short", day: "numeric" });
   return (
     <TouchableOpacity onPress={onPress} style={styles.rideCard}>
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>

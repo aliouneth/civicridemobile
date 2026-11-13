@@ -2,6 +2,7 @@ import React, { useCallback, useState } from "react";
 import { View, Text, ScrollView, StyleSheet, ActivityIndicator, TouchableOpacity, RefreshControl } from "react-native";
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import { apiFetch } from "../api";
+import { parseApiDate } from "../dates";
 import { Card } from "../components/Card";
 import { Button } from "../components/Button";
 import { Input } from "../components/Input";
@@ -9,7 +10,7 @@ import { colors } from "../theme";
 
 function currentMonthKey() {
   const now = new Date();
-  return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 }
 
 export default function HistoryScreen() {
@@ -51,7 +52,7 @@ export default function HistoryScreen() {
         <TouchableOpacity key={r.id} style={styles.row} onPress={() => navigation.navigate("RideDetail", { rideId: r.id })}>
           <View style={{ flex: 1 }}>
             <Text style={{ fontWeight: "600", color: colors.ink900 }}>{r.passenger_info?.name}</Text>
-            <Text style={{ fontSize: 12, color: colors.ink500 }}>{new Date(r.scheduled_pickup_at.slice(0, 19).replace('T', ' ')).toLocaleString()}</Text>
+            <Text style={{ fontSize: 12, color: colors.ink500 }}>{parseApiDate(r.scheduled_pickup_at).toLocaleString()}</Text>
             <Text style={{ fontSize: 12, color: colors.ink500 }} >{r.pickup_address} → {r.dropoff_address}</Text>
           </View>
         </TouchableOpacity>

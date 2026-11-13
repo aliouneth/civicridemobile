@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { View, Text, ScrollView, StyleSheet, ActivityIndicator } from "react-native";
 import { apiFetch } from "../api";
+import { parseApiDate } from "../dates";
 import { Card } from "../components/Card";
 import { Button } from "../components/Button";
 import { Input } from "../components/Input";
@@ -8,7 +9,7 @@ import { colors } from "../theme";
 
 function currentMonthKey() {
   const now = new Date();
-  return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 }
 
 export default function ReportsScreen() {
@@ -87,9 +88,9 @@ export default function ReportsScreen() {
               <View key={r.id} style={styles.rideRow}>
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontWeight: "600", color: colors.ink900 }}>{r.passenger_info?.name}</Text>
-                  <Text style={{ fontSize: 12, color: colors.ink500 }}>{new Date(r.scheduled_pickup_at.slice(0, 19).replace('T', ' ')).toLocaleString()}</Text>
+                  <Text style={{ fontSize: 12, color: colors.ink500 }}>{parseApiDate(r.scheduled_pickup_at).toLocaleString()}</Text>
                   <Text style={{ fontSize: 12, color: colors.ink500 }}>{r.status?.label ?? r.status?.code}</Text>
-                  {r.attested_at ? <Text style={{ fontSize: 12, color: colors.okFg }}>Attested {new Date(r.attested_at.slice(0, 19).replace('T', ' ')).toLocaleString()}</Text> : null}
+                  {r.attested_at ? <Text style={{ fontSize: 12, color: colors.okFg }}>Attested {parseApiDate(r.attested_at).toLocaleString()}</Text> : null}
                 </View>
               </View>
             ))}

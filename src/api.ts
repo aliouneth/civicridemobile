@@ -28,6 +28,15 @@ export async function setToken(token: string | null): Promise<void> {
   else await SecureStore.deleteItemAsync(TOKEN_KEY);
 }
 
+/** The phone's own zone: "today" and "this month" follow the driver, not the server. */
+export function deviceTimezone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  } catch {
+    return "UTC";
+  }
+}
+
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const token = await getToken();
   const controller = new AbortController();
@@ -40,6 +49,7 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
       headers: {
         "Content-Type": "application/json",
         Accept: "application/json",
+        "X-Timezone": deviceTimezone(),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(init?.headers ?? {}),
       },
