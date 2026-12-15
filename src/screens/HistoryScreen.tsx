@@ -3,7 +3,6 @@ import { View, Text, ScrollView, StyleSheet, ActivityIndicator, TouchableOpacity
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import { apiFetch } from "../api";
 import { parseApiDate } from "../dates";
-import { Card } from "../components/Card";
 import { Button } from "../components/Button";
 import { Input } from "../components/Input";
 import { colors } from "../theme";
@@ -19,18 +18,37 @@ export default function HistoryScreen() {
   const [rides, setRides] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = async (m: string, isRefresh = false) => {
     if (isRefresh) setRefreshing(true); else setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch<{ data: any[] }>(`/drivers/me/rides?status=completed&month=${m}`);
+      const res = await apiFetch<{ data: any[]; next_cursor?: string | null }>(`/drivers/me/rides?status=completed&month=${m}`);
       setRides(res?.data ?? []);
+      setNextCursor(res?.next_cursor ?? null);
     } catch (e: any) {
       setError(e?.message ?? "Failed to load");
     } finally {
     if (isRefresh) setRefreshing(false); else setLoading(false);
+    }
+  };
+
+  const loadMore = async () => {
+    if (!nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const res = await apiFetch<{ data: any[]; next_cursor?: string | null }>(
+        `/drivers/me/rides?status=completed&month=${month}&cursor=${encodeURIComponent(nextCursor)}`,
+      );
+      setRides((current) => [...current, ...(res?.data ?? [])]);
+      setNextCursor(res?.next_cursor ?? null);
+    } catch (e: any) {
+      setError(e?.message ?? "Failed to load");
+    } finally {
+      setLoadingMore(false);
     }
   };
 
@@ -55,10 +73,19 @@ export default function HistoryScreen() {
             <Text style={{ fontSize: 12, color: colors.ink500 }}>{parseApiDate(r.scheduled_pickup_at).toLocaleString()}</Text>
             <Text style={{ fontSize: 12, color: colors.ink500 }} >{r.pickup_address} → {r.dropoff_address}</Text>
           </View>
+          <Text style={{ fontWeight: "700", color: colors.ink900 }}>{formatMoney(r.price_cents)}</Text>
         </TouchableOpacity>
       ))}
+      {nextCursor ? (
+        <Button title={loadingMore ? "Loading…" : "Show more"} variant="ghost" loading={loadingMore} onPress={loadMore} style={{ borderWidth: 1, borderColor: colors.line }} />
+      ) : null}
     </ScrollView>
   );
+}
+
+function formatMoney(cents?: number | null): string {
+  if (cents == null) return "—";
+  return `$${(cents / 100).toFixed(2)}`;
 }
 
 const styles = StyleSheet.create({

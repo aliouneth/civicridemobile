@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import { View, Text, ScrollView, StyleSheet, ActivityIndicator, TouchableOpacity } from "react-native";
-import { useNavigation } from "@react-navigation/native";
 import { apiFetch } from "../api";
 import { Card } from "../components/Card";
 import { Button } from "../components/Button";
@@ -12,7 +11,6 @@ const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
 interface Window { weekday: number; start_time: string; end_time: string; }
 
 export default function ShiftsScreen() {
-  const navigation = useNavigation<any>();
   const [windows, setWindows] = useState<Window[]>([{ weekday: 1, start_time: "08:00", end_time: "17:00" }]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);

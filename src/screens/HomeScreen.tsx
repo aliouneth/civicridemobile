@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from "react";
-import { View, Text, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator, ScrollView, RefreshControl } from "react-native";
+import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, ScrollView, RefreshControl } from "react-native";
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import { apiFetch, API_BASE, getToken } from "../api";
 import { parseApiDate } from "../dates";
@@ -20,8 +20,8 @@ interface Ride {
   total_distance_miles?: number;
 }
 
-const OPEN_STATUSES = ["assigned", "en_route", "at_pickup", "transporting"];
-const IN_PROGRESS = ["en_route", "at_pickup", "transporting"];
+const OPEN_STATUSES = ["assigned", "en_route", "at_pickup", "transporting", "at_destination"];
+const IN_PROGRESS = ["en_route", "at_pickup", "transporting", "at_destination"];
 
 function localDateKey(date = new Date()): string {
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -94,7 +94,7 @@ export default function HomeScreen() {
           )}
           {todayList.length > 0 && (
             <View style={{ marginTop: 8 }}>
-              <Text style={styles.section}>MY RIDES</Text>
+              <Text style={styles.section}>Today</Text>
               {todayList.map((r) => <RideCard key={r.id} ride={r} onPress={() => navigation.navigate("RideDetail", { rideId: r.id })} />)}
             </View>
           )}
@@ -142,7 +142,12 @@ export default function HomeScreen() {
 
       <TouchableOpacity style={styles.historyLink} onPress={() => navigation.navigate("History")}>
         <Text style={{ fontWeight: "600", color: colors.ink900 }}>Completed rides</Text>
+        <Text style={{ color: colors.ink500 }}>›</Text>
       </TouchableOpacity>
+
+      <Text style={styles.thanks}>
+        Thank you so much for volunteering! You make a difference in many lives!
+      </Text>
     </ScrollView>
   );
 }
@@ -161,11 +166,24 @@ function RideCard({ ride, onPress }: { ride: Ride; onPress: () => void }) {
   <Text style={{ fontSize: 22, fontWeight: "700", color: colors.ink900 }}>{pickupTime}</Text>
       </View>
       <Text style={{ color: colors.ink500, fontSize: 12, marginTop: 4 }}>{ride.pickup_address} to {ride.dropoff_address}</Text>
-      <View style={{ marginTop: 2, alignSelf: "flex-end", backgroundColor: statusColors(ride.status?.code ?? "").bg, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 }}>
-        <Text style={{ color: statusColors(ride.status?.code ?? "").fg, fontSize: 11, fontWeight: "700" }}>{ride.status?.label ?? ride.status?.code}</Text>
+      {ride.trip_type === "roundtrip" && (
+        <Text style={{ color: colors.brand800, fontSize: 12, fontWeight: "600", marginTop: 4 }}>
+          ⇄ Round trip{ride.return_pickup_at ? ` · back ${parseApiDate(ride.return_pickup_at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : ""}
+        </Text>
+      )}
+      <View style={{ marginTop: 4, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+        <Text style={{ color: colors.ink900, fontSize: 13, fontWeight: "700" }}>{formatMoney(ride.price_cents)}</Text>
+        <View style={{ backgroundColor: statusColors(ride.status?.code ?? "").bg, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 }}>
+          <Text style={{ color: statusColors(ride.status?.code ?? "").fg, fontSize: 11, fontWeight: "700" }}>{ride.status?.label ?? ride.status?.code}</Text>
+        </View>
       </View>
     </TouchableOpacity>
   );
+}
+
+function formatMoney(cents?: number | null): string {
+  if (cents == null) return "—";
+  return `$${(cents / 100).toFixed(2)}`;
 }
 
 function ClaimButton({ rideId, onClaimed }: { rideId: number; onClaimed: () => void }) {
@@ -210,4 +228,5 @@ const styles = StyleSheet.create({
   badgeText: { fontSize: 13, fontWeight: "700", color: colors.ink900 },
   rideCard: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 12, marginTop: 8 },
   historyLink: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.card, paddingHorizontal: 16, paddingVertical: 12, marginTop: 24, minHeight: 48 },
+  thanks: { marginTop: 24, marginBottom: 8, textAlign: "center", fontSize: 14, fontWeight: "500", color: colors.ink500 },
 });

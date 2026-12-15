@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { View, Text, ScrollView, StyleSheet, ActivityIndicator, TouchableOpacity, Alert, Linking } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { useAuth } from "../auth";
@@ -7,11 +7,12 @@ import { Card } from "../components/Card";
 import { Button } from "../components/Button";
 import { Input } from "../components/Input";
 import * as DocumentPicker from "expo-document-picker";
+import * as Location from "expo-location";
 import { colors } from "../theme";
 
 export default function AccountScreen() {
   const navigation = useNavigation<any>();
-  const { user, logout } = useAuth();
+  const { logout } = useAuth();
   const [me, setMe] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [docType, setDocType] = useState("license");
@@ -22,11 +23,11 @@ export default function AccountScreen() {
   const [lat, setLat] = useState("");
   const [lng, setLng] = useState("");
   const [savingHome, setSavingHome] = useState(false);
+  const [geocoding, setGeocoding] = useState(false);
   const [homeMsg, setHomeMsg] = useState<string | null>(null);
   const [homeErr, setHomeErr] = useState<string | null>(null);
 
-  const load = async () => {
-    setLoading(true);
+  const load = useCallback(async () => {
     try {
       const m = await apiFetch<any>("/auth/me");
       setMe(m);
@@ -36,8 +37,8 @@ export default function AccountScreen() {
       setLng(p?.home_lng != null ? String(p.home_lng) : "");
     } catch {}
     finally { setLoading(false); }
-  };
-  useEffect(() => { load(); }, []);
+  }, []);
+  useEffect(() => { void Promise.resolve().then(load); }, [load]);
 
   const uploadDoc = async () => {
     try {
@@ -77,7 +78,29 @@ export default function AccountScreen() {
     }
   };
 
+  const geocodeHome = async () => {
+    if (!address.trim()) { setHomeErr("Home address is required."); return; }
+    setGeocoding(true);
+    setHomeErr(null);
+    setHomeMsg(null);
+    try {
+      const results = await Location.geocodeAsync(address.trim());
+      if (results.length === 0) {
+        setHomeErr("Could not find coordinates for the home address. Check it and try again.");
+        return;
+      }
+      setLat(String(results[0].latitude));
+      setLng(String(results[0].longitude));
+      setHomeMsg("Coordinates found — review them and save.");
+    } catch {
+      setHomeErr("Address lookup failed. Enter the latitude and longitude manually.");
+    } finally {
+      setGeocoding(false);
+    }
+  };
+
   const saveHome = async () => {
+    if (!address.trim()) { setHomeErr("Home address is required."); return; }
     setSavingHome(true);
     setHomeErr(null);
     setHomeMsg(null);
@@ -102,11 +125,17 @@ export default function AccountScreen() {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={{ padding: 16 }}>
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+      <View style={{ marginBottom: 12 }}>
         <Text style={{ fontSize: 22, fontWeight: "700", color: colors.ink900 }}>Account</Text>
-        <TouchableOpacity onPress={() => navigation.navigate("AccountEdit")} style={styles.editBtn}>
-          <Text style={{ color: "#fff", fontWeight: "600", fontSize: 14 }}>Edit My Info</Text>
-        </TouchableOpacity>
+        <View style={{ flexDirection: "row", gap: 8, marginTop: 10 }}>
+          <Button
+            title="Change password"
+            variant="ghost"
+            onPress={() => navigation.navigate("ChangePassword", { forced: false })}
+            style={{ flex: 1, borderWidth: 1, borderColor: colors.line }}
+          />
+          <Button title="Edit My Info" onPress={() => navigation.navigate("AccountEdit")} style={{ flex: 1 }} />
+        </View>
       </View>
 
       <Card style={{ marginTop: 4 }}>
@@ -163,6 +192,9 @@ export default function AccountScreen() {
             <Text style={{ fontSize: 16, fontWeight: "700", color: colors.ink900, marginBottom: 8 }}>Home base</Text>
             <Text style={{ fontSize: 13, color: colors.ink500, marginBottom: 12 }}>Home base drives total ride mileage (home → pickup → drop-off → home).</Text>
             <Input label="Home address" value={address} onChangeText={setAddress} placeholder="123 Main St, Springfield" />
+            <View style={{ marginTop: 8 }}>
+              <Button title={geocoding ? "Looking up…" : "Find coordinates from address"} variant="ghost" loading={geocoding} onPress={geocodeHome} style={{ borderWidth: 1, borderColor: colors.line }} />
+            </View>
             <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
               <View style={{ flex: 1 }}><Input label="Latitude" value={lat} onChangeText={setLat} keyboardType="numeric" /></View>
               <View style={{ flex: 1 }}><Input label="Longitude" value={lng} onChangeText={setLng} keyboardType="numeric" /></View>
@@ -173,6 +205,14 @@ export default function AccountScreen() {
               <Button title={savingHome ? "Saving…" : "Save home address"} loading={savingHome} onPress={saveHome} />
             </View>
           </Card>
+
+          {profile.default_vehicle && (
+            <Card style={{ marginTop: 16 }}>
+              <Text style={{ fontSize: 16, fontWeight: "700", color: colors.ink900, marginBottom: 8 }}>Agency vehicle</Text>
+              <Row label="Vehicle" value={vehicleLabel(profile.default_vehicle)} />
+              <Text style={{ fontSize: 13, color: colors.ink500, marginTop: 6 }}>Assigned by your agency. It is recorded on every ride you drive.</Text>
+            </Card>
+          )}
 
           {profile.availability && profile.availability.length > 0 && (
             <Card style={{ marginTop: 16 }}>
@@ -202,6 +242,10 @@ function Row({ label, value }: { label: string; value: any }) {
 }
 function docLabel(t: string) {
   return ({ license: "License", insurance: "Insurance", vehicle_registration: "Vehicle Registration", background_check: "Background Check", other: "Other" } as any)[t] ?? t;
+}
+function vehicleLabel(v: any): string {
+  const name = String(v?.label ?? "").trim() || [v?.make, v?.model, v?.year].filter(Boolean).join(" ");
+  return v?.plate ? `${name} — ${v.plate}` : name;
 }
 
 const styles = StyleSheet.create({

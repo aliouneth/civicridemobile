@@ -33,6 +33,7 @@ export function statusColors(code: string): { bg: string; fg: string } {
     case "en_route": return { bg: "#FDF3DC", fg: "#8A5A00" };
     case "at_pickup": return { bg: "#EEE8F5", fg: "#57389F" };
     case "transporting": return { bg: "#E0F2F7", fg: "#0A5670" };
+    case "at_destination": return { bg: "#E6F4EC", fg: "#0F7A3D" };
     case "completed": return { bg: "#E6F4EC", fg: "#0F7A3D" };
     case "cancelled": return { bg: "#FDE8E9", fg: "#B3121D" };
     default: return { bg: "#E8ECF2", fg: "#37475C" };

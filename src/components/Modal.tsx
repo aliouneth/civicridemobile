@@ -1,5 +1,5 @@
 import React from "react";
-import { View, Text, Modal as RNModal, TouchableOpacity, StyleSheet, ScrollView } from "react-native";
+import { View, Text, Modal as RNModal, StyleSheet, ScrollView } from "react-native";
 import { colors } from "../theme";
 import { Button } from "./Button";
 
