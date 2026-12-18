@@ -265,25 +265,6 @@ export default function RideDetailScreen() {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={{ padding: 16 }}>
-      {ride.trip_type === "roundtrip" && ride.return_pickup_at && (
-        <View style={styles.noteBlue}>
-          <Text style={{ color: colors.brand800, fontWeight: "600", fontSize: 13 }}>
-            ⇄ Round trip — you bring the passenger back at {parseApiDate(ride.return_pickup_at).toLocaleString()}
-            {ride.return_ride_id ? (
-              <>
-                {" "}(as{" "}
-                <Text
-                  onPress={() => navigation.push("RideDetail", { rideId: ride.return_ride_id! })}
-                  style={{ textDecorationLine: "underline" }}
-                >
-                  ride #{ride.return_ride_id}
-                </Text>
-                )
-              </>
-            ) : " under this ride"}.
-          </Text>
-        </View>
-      )}
       {ride.outbound_ride && (
         <View style={styles.noteGray}>
           <Text style={{ color: colors.ink500, fontSize: 13 }}>
