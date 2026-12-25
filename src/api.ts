@@ -341,6 +341,41 @@ export function deviceTimezone(): string {
   }
 }
 
+export class ApiError extends Error {
+  status: number;
+  code?: string;
+  body: Record<string, any>;
+  constructor(status: number, body: Record<string, any>) {
+    super(body?.message || `Request failed (${status})`);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = body?.code;
+    this.body = body;
+  }
+}
+
+let safetyGateListener: (() => void) | null = null;
+export function setSafetyGateListener(fn: (() => void) | null): void {
+  safetyGateListener = fn;
+}
+
+/** Multipart upload with the session token (no JSON content-type header). */
+export async function apiUpload<T>(path: string, form: FormData): Promise<T> {
+  const token = await getToken();
+  const res = await fetch(`${API_BASE}${path}`, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "X-Timezone": deviceTimezone(),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: form,
+  });
+  const body = await res.json().catch(() => ({ message: res.statusText }));
+  if (!res.ok) throw new ApiError(res.status, body);
+  return body as T;
+}
+
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const token = await getToken();
   const method = (init?.method ?? "GET").toUpperCase();
@@ -376,7 +411,10 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   }
   if (!res.ok) {
     const body = await res.json().catch(() => ({ message: res.statusText }));
-    throw new Error(body?.message || `Request failed (${res.status})`);
+    if (res.status === 403 && (body?.code === "SAFETY_CHECK_REQUIRED" || body?.code === "SAFETY_DEFECTS_OPEN")) {
+      safetyGateListener?.();
+    }
+    throw new ApiError(res.status, body);
   }
   const result = (await res.json()) as T;
   publishSyncState({ offline: false });

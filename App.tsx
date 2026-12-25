@@ -17,6 +17,7 @@ import ShiftsScreen from "./src/screens/ShiftsScreen";
 import HistoryScreen from "./src/screens/HistoryScreen";
 import ReportsScreen from "./src/screens/ReportsScreen";
 import ChangePasswordScreen from "./src/screens/ChangePasswordScreen";
+import SafetyGateScreen from "./src/screens/SafetyGateScreen";
 import { colors } from "./src/theme";
 import { flushOfflineQueue, getOfflineSyncState, OfflineSyncState, retryFailedOfflineMutations, subscribeOfflineSync } from "./src/api";
 
@@ -73,7 +74,7 @@ function MainTabs() {
 }
 
 function RootNavigator() {
-  const { user, loading, mustChangePassword } = useAuth();
+  const { user, loading, mustChangePassword, safetyStatus } = useAuth();
   if (loading) {
     return <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}><ActivityIndicator /></View>;
   }
@@ -93,6 +94,17 @@ function RootNavigator() {
       <NavigationContainer>
         <Stack.Navigator>
           <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} options={{ headerShown: false }} />
+        </Stack.Navigator>
+      </NavigationContainer>
+    );
+  }
+  // A blocked driver never reaches the dispatch tabs or any ride deep link:
+  // the daily pre-trip safety gate owns the entire navigation container.
+  if (safetyStatus.blocked) {
+    return (
+      <NavigationContainer>
+        <Stack.Navigator>
+          <Stack.Screen name="SafetyGate" component={SafetyGateScreen} options={{ headerShown: false }} />
         </Stack.Navigator>
       </NavigationContainer>
     );

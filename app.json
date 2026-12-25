@@ -29,6 +29,13 @@
     "plugins": [
       "expo-secure-store",
       [
+        "expo-image-picker",
+        {
+          "cameraPermission": "CivicRide uses your camera to photograph proof that reported vehicle safety issues have been resolved.",
+          "photosPermission": "CivicRide accesses your photos only when you choose a resolution proof image for a safety issue."
+        }
+      ],
+      [
         "expo-location",
         {
           "locationWhenInUsePermission": "CivicRide records your location while you are actively working on an assigned ride so dispatch can see your current position.",
