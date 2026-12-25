@@ -19,6 +19,7 @@ export const API_BASE =
   (__DEV__ ? devApiBase() : "https://api.civicride.com/api/v1");
 
 const TOKEN_KEY = "civicride_token";
+const LOGIN_DAY_KEY = "civicride_login_day";
 const OFFLINE_OWNER_KEY = "civicride_offline_owner";
 const CACHE_PREFIX = "civicride:offline-cache:";
 const OUTBOX_KEY = "civicride:offline-outbox:v1";
@@ -299,13 +300,36 @@ export async function retryFailedOfflineMutations(): Promise<void> {
   await flushOfflineQueue();
 }
 
+function localDayKey(date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+async function clearStoredSession(): Promise<void> {
+  await SecureStore.deleteItemAsync(TOKEN_KEY);
+  await SecureStore.deleteItemAsync(LOGIN_DAY_KEY);
+}
+
 export async function getToken(): Promise<string | null> {
-  return SecureStore.getItemAsync(TOKEN_KEY);
+  const token = await SecureStore.getItemAsync(TOKEN_KEY);
+  if (!token) return null;
+  const loginDay = await SecureStore.getItemAsync(LOGIN_DAY_KEY);
+  if (loginDay !== localDayKey()) {
+    await clearStoredSession();
+    return null;
+  }
+  return token;
 }
 
 export async function setToken(token: string | null): Promise<void> {
-  if (token) await SecureStore.setItemAsync(TOKEN_KEY, token);
-  else await SecureStore.deleteItemAsync(TOKEN_KEY);
+  if (token) {
+    await SecureStore.setItemAsync(TOKEN_KEY, token);
+    await SecureStore.setItemAsync(LOGIN_DAY_KEY, localDayKey());
+  } else {
+    await clearStoredSession();
+  }
 }
 
 /** The phone's own zone: "today" and "this month" follow the driver, not the server. */

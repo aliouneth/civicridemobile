@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
+import { AppState } from "react-native";
 import { apiFetch, setToken, getToken, NetworkUnavailableError, setOfflineOwner } from "./api";
 import { stopRideLocationTracking } from "./locationTracking";
 
@@ -53,6 +54,11 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const userRef = useRef<User | null>(null);
+
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
 
   useEffect(() => {
     (async () => {
@@ -74,6 +80,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       setLoading(false);
     })();
+  }, []);
+
+  // Sessions are valid only until local midnight; force re-authentication after the day changes.
+  useEffect(() => {
+    const expireIfNeeded = async () => {
+      if (!userRef.current) return;
+      const token = await getToken();
+      if (token) return;
+      await stopRideLocationTracking();
+      await setToken(null);
+      setUser(null);
+    };
+
+    const subscription = AppState.addEventListener("change", (next) => {
+      if (next === "active") void expireIfNeeded();
+    });
+    const interval = setInterval(() => void expireIfNeeded(), 60000);
+    void expireIfNeeded();
+    return () => {
+      subscription.remove();
+      clearInterval(interval);
+    };
   }, []);
 
   const login = async (email: string, password: string) => {
